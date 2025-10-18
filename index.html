@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bordeaux: Entre-Deux-Mers & Côtes de Bordeaux Explorer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Merriweather:ital,wght@0,300;0,400;0,700;1,300;1,400;1,700&family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: "Warm Neutral with Bordeaux Red Accent" -->
+    <!-- Application Structure Plan: The application is designed as an interactive dashboard with a fixed sidebar for navigation and a main content area for dynamic information display. This structure was chosen to handle the density of the source material, allowing users to easily navigate between complex topics like specific appellations, terroir analysis, and vintage comparisons without overwhelming them. The user flow is non-linear, empowering users to explore topics based on their interest. Key interactions include an AOP selector to dynamically load appellation data, an interactive soil composition chart to compare terroir, and a categorized vintage chart to understand vintage character, making the data digestible and engaging. -->
+    <!-- Visualization & Content Choices: 
+        - Appellation Details: Report Info -> AOP specifics. Goal -> Inform/Compare. Method -> Dynamic text cards. Interaction -> User selects AOP from buttons. Justification -> Allows focused study of individual AOPs without clutter. Library -> Vanilla JS.
+        - Soil Composition: Report Info -> Geological data. Goal -> Compare. Method -> Horizontal stacked bar chart. Interaction -> Tooltips on hover. Justification -> Best visual for part-to-whole comparison across multiple regions. Library -> Chart.js (Canvas).
+        - Vintage Chart: Report Info -> 20-year vintage data. Goal -> Inform/Organize. Method -> Categorized, clickable lists. Interaction -> User clicks a vintage "type" to reveal associated years. Justification -> Grouping by character (hot, classic, cool) provides more educational context than a simple chronological list. Library -> Vanilla JS.
+        - Producer Hierarchy: Report Info -> Producer rankings. Goal -> Organize. Method -> Styled HTML lists/cards. Interaction -> N/A. Justification -> Clear, readable presentation for textual data. Library -> HTML/Tailwind.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: #FDFBF8;
+            color: #333333;
+        }
+        h1, h2, h3 {
+            font-family: 'Merriweather', serif;
+        }
+        .nav-link {
+            transition: all 0.3s ease;
+            border-left: 3px solid transparent;
+        }
+        .nav-link.active, .nav-link:hover {
+            background-color: #F4ECE3;
+            border-left-color: #8C1C13;
+            color: #8C1C13;
+        }
+        .nav-link-mobile.active {
+            color: #8C1C13;
+        }
+        .content-section {
+            display: none;
+        }
+        .content-section.active {
+            display: block;
+        }
+        .btn-filter {
+            transition: all 0.3s ease;
+        }
+        .btn-filter.active {
+            background-color: #8C1C13;
+            color: #FFFFFF;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 400px;
+            max-height: 50vh;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 500px;
+            }
+        }
+    </style>
+</head>
+<body class="bg-stone-50">
+
+    <div class="flex min-h-screen">
+        <aside class="w-64 bg-white shadow-md fixed h-full hidden lg:block">
+            <div class="p-6">
+                <h1 class="text-xl font-bold text-[#8C1C13]">Bordeaux Explorer</h1>
+                <p class="text-sm text-gray-500">Right Bank Satellite Regions</p>
+            </div>
+            <nav class="mt-6">
+                <a href="#overview" class="nav-link block py-3 px-6 text-gray-600 font-medium active">Overview</a>
+                <a href="#appellations" class="nav-link block py-3 px-6 text-gray-600 font-medium">Appellation Explorer</a>
+                <a href="#terroir" class="nav-link block py-3 px-6 text-gray-600 font-medium">Terroir Deep Dive</a>
+                <a href="#vintages" class="nav-link block py-3 px-6 text-gray-600 font-medium">Vintage Chart</a>
+                <a href="#producers" class="nav-link block py-3 px-6 text-gray-600 font-medium">Producer Hierarchy</a>
+                <a href="#lexicon" class="nav-link block py-3 px-6 text-gray-600 font-medium">Regional Lexicon</a>
+            </nav>
+        </aside>
+
+        <div class="lg:hidden fixed bottom-0 w-full bg-white shadow-t z-50">
+            <nav class="flex justify-around p-2">
+                 <a href="#overview" class="nav-link-mobile text-gray-600 p-2 text-center">
+                    <span class="text-2xl">⌂</span><span class="text-xs block">Home</span>
+                 </a>
+                 <a href="#appellations" class="nav-link-mobile text-gray-600 p-2 text-center">
+                    <span class="text-2xl">📜</span><span class="text-xs block">AOPs</span>
+                 </a>
+                 <a href="#terroir" class="nav-link-mobile text-gray-600 p-2 text-center">
+                    <span class="text-2xl">🌍</span><span class="text-xs block">Terroir</span>
+                 </a>
+                 <a href="#vintages" class="nav-link-mobile text-gray-600 p-2 text-center">
+                    <span class="text-2xl">🗓️</span><span class="text-xs block">Vintages</span>
+                 </a>
+                 <a href="#producers" class="nav-link-mobile text-gray-600 p-2 text-center">
+                    <span class="text-2xl">🏆</span><span class="text-xs block">Producers</span>
+                 </a>
+            </nav>
+        </div>
+
+        <main class="flex-1 lg:ml-64 p-6 md:p-10 pb-20 lg:pb-10">
+
+            <section id="overview" class="content-section active">
+                <h2 class="text-3xl font-bold text-gray-800">An Analysis of Entre-Deux-Mers & Côtes de Bordeaux</h2>
+                <p class="mt-4 text-lg text-gray-600">This interactive application provides a comprehensive analysis of two of Bordeaux's most significant, yet often overlooked, territories: the vast Entre-Deux-Mers and the diverse Côtes de Bordeaux. These regions represent the heartland of Bordeaux winemaking, offering exceptional value and a wide spectrum of styles. This tool is designed for advanced study, allowing you to explore the unique characteristics of each appellation, understand the nuances of their terroir, compare vintages, and discover key producers.</p>
+                
+                <div class="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="bg-white p-6 rounded-lg shadow">
+                        <h3 class="font-bold text-xl text-[#8C1C13]">Entre-Deux-Mers</h3>
+                        <p class="mt-2 text-gray-600">Literally "between two seas" (or tides), this expansive area lies between the Garonne and Dordogne rivers. Primarily known for its crisp, dry white wines from Sauvignon Blanc, Sémillon, and Muscadelle, it also contains several satellite appellations renowned for their sweet, botrytized wines and quality reds.</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow">
+                        <h3 class="font-bold text-xl text-[#8C1C13]">Côtes de Bordeaux</h3>
+                        <p class="mt-2 text-gray-600">Established in 2009, this appellation consolidated several "Côtes" regions (Blaye, Cadillac, Castillon, Francs) under one banner, promoting their high-quality, Merlot-dominant red wines. It represents a modern quality revolution, focusing on terroir expression and sustainable viticulture to produce wines that rival more famous neighbors.</p>
+                    </div>
+                </div>
+
+                <div class="mt-8 bg-white p-6 rounded-lg shadow">
+                    <h3 class="font-bold text-xl text-gray-800">How to Use This Tool</h3>
+                    <p class="mt-2 text-gray-600">Use the navigation on the left to move between sections. In the "Appellation Explorer," you can select specific AOPs to view their detailed profiles. The "Terroir" and "Vintage" sections contain interactive charts to help you visualize and compare data. Our goal is to provide a clear, data-driven resource for deeper understanding of these dynamic Bordeaux regions.</p>
+                </div>
+            </section>
+
+            <section id="appellations" class="content-section">
+                <h2 class="text-3xl font-bold text-gray-800">Appellation Explorer</h2>
+                <p class="mt-4 text-lg text-gray-600">Select a region to explore its constituent Appellations d'Origine Protégée (AOPs). Click on an AOP to see its specific regulations, primary grape varieties, and characteristic wine styles. This section allows for a direct comparison of the legal and viticultural frameworks that define the wines of each area.</p>
+                
+                <div class="mt-6" id="aopSelector">
+                    <div class="mb-4">
+                        <h3 class="text-xl font-semibold text-[#8C1C13] mb-2">Entre-Deux-Mers Appellations</h3>
+                        <div class="flex flex-wrap gap-2" data-region="edm">
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="text-xl font-semibold text-[#8C1C13] mb-2">Côtes de Bordeaux & Other Right Bank Appellations</h3>
+                        <div class="flex flex-wrap gap-2" data-region="cdb">
+                        </div>
+                    </div>
+                </div>
+
+                <div id="aopDetails" class="mt-8 bg-white p-6 rounded-lg shadow-lg min-h-[300px]">
+                    <p class="text-gray-500 text-center pt-24">Select an appellation above to view its details.</p>
+                </div>
+            </section>
+            
+            <section id="terroir" class="content-section">
+                <h2 class="text-3xl font-bold text-gray-800">Terroir Deep Dive</h2>
+                <p class="mt-4 text-lg text-gray-600">The character of a wine is fundamentally shaped by its terroir—the unique combination of soil, climate, and topography. This section provides a comparative analysis of the dominant soil types across the key appellations and summarizes the climatic conditions that define the region's viticulture.</p>
+                
+                <div class="mt-8 bg-white p-6 rounded-lg shadow">
+                    <h3 class="font-bold text-xl text-gray-800">Comparative Soil Composition</h3>
+                    <p class="mt-2 text-gray-600">The soils of these regions are a complex mosaic. While clay and limestone are dominant, variations in their composition and the presence of gravel or sand significantly influence drainage, nutrient availability, and ultimately, the style of the wine. Merlot thrives on the cooler, water-retentive clay soils, while Cabernet Franc and Sauvignon Blanc excel on limestone and gravelly outcrops. The chart below visualizes the general soil makeup of several key areas.</p>
+                    <div class="chart-container mt-6">
+                        <canvas id="soilChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="mt-8 bg-white p-6 rounded-lg shadow">
+                     <h3 class="font-bold text-xl text-gray-800">Climate & Viticultural Risks</h3>
+                    <div class="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
+                        <div>
+                            <p class="text-3xl font-bold text-[#8C1C13]">1400 GDD</p>
+                            <p class="text-gray-600">Avg. Growing Degree Days (Bordeaux)</p>
+                        </div>
+                        <div>
+                             <p class="text-3xl font-bold text-[#8C1C13]">900 mm</p>
+                             <p class="text-gray-600">Avg. Annual Precipitation</p>
+                        </div>
+                        <div>
+                             <p class="text-3xl font-bold text-[#8C1C13]">20.5°C</p>
+                             <p class="text-gray-600">Avg. July Temperature</p>
+                        </div>
+                    </div>
+                     <div class="mt-6">
+                        <h4 class="font-semibold text-lg">Top 3 Viticultural Risks:</h4>
+                        <ul class="list-disc list-inside mt-2 text-gray-600 space-y-1">
+                            <li><span class="font-semibold">Spring Frost:</span> A persistent threat during budbreak, especially in lower-lying areas, capable of decimating potential yields.</li>
+                            <li><span class="font-semibold">Fungal Disease:</span> The maritime climate's humidity makes mildew (downy and powdery) and grey rot (botrytis) constant challenges, particularly in wet vintages.</li>
+                            <li><span class="font-semibold">Irregular Flowering:</span> Cool, wet weather during the flowering period in late spring can lead to poor fruit set (coulure, millerandage), reducing the crop.</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <section id="vintages" class="content-section">
+                <h2 class="text-3xl font-bold text-gray-800">Vintage Chart (2005-2024)</h2>
+                <p class="mt-4 text-lg text-gray-600">Vintage quality in Bordeaux is highly variable, dictated by the year's weather patterns. This section organizes the last 20 years into characteristic groups to better understand their profiles. Select a category to see which vintages fit the profile and read a brief analysis. Ratings are a general guide for the regions covered.</p>
+                <div id="vintageSelector" class="mt-6 flex flex-wrap gap-3">
+                </div>
+                <div id="vintageDetails" class="mt-6 space-y-4">
+                </div>
+            </section>
+            
+            <section id="producers" class="content-section">
+                <h2 class="text-3xl font-bold text-gray-800">Producer Hierarchy</h2>
+                <p class="mt-4 text-lg text-gray-600">While these regions are less defined by a formal classification than the Médoc, a clear hierarchy of producers has emerged based on critical consensus and market reputation. This list identifies producers in three key categories: iconic estates that set the benchmark, value champions that consistently overdeliver, and rising stars pushing the boundaries of quality.</p>
+                <div class="mt-8 grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div>
+                        <h3 class="text-2xl font-semibold text-[#8C1C13] border-b-2 border-[#8C1C13] pb-2">Iconic Producers</h3>
+                        <ul class="mt-4 space-y-3 text-gray-700">
+                           <li>Château Le Puy (Francs)</li>
+                           <li>Domaine de l'A (Castillon)</li>
+                           <li>Château Thieuley (Entre-Deux-Mers)</li>
+                           <li>Clos Puy Arnaud (Castillon)</li>
+                           <li>Roc de Cambes (Côtes de Bourg)</li>
+                           <li>Château Reynon (Premières Côtes)</li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h3 class="text-2xl font-semibold text-gray-700 border-b-2 border-gray-300 pb-2">Value Champions</h3>
+                        <ul class="mt-4 space-y-3 text-gray-700">
+                           <li>Château Penin (Entre-Deux-Mers)</li>
+                           <li>Château de la Vieille Chapelle (Bordeaux)</li>
+                           <li>Château Haut-Rian (Premières Côtes)</li>
+                           <li>Château Falfas (Côtes de Bourg)</li>
+                           <li>Château Mont-Pérat (Premières Côtes)</li>
+                           <li>Château Biac (Cadillac)</li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h3 class="text-2xl font-semibold text-gray-700 border-b-2 border-gray-300 pb-2">Rising Stars</h3>
+                        <ul class="mt-4 space-y-3 text-gray-700">
+                           <li>Château Tire-Pé (Bordeaux)</li>
+                           <li>La Closerie de Fronsac (Bordeaux)</li>
+                           <li>Château Alcée (Castillon)</li>
+                           <li>Château Belle-Vue (Haut-Médoc, reflects trend)</li>
+                           <li>Château Brulesécaille (Côtes de Bourg)</li>
+                           <li>G de Guiraud (Bordeaux Blanc)</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+            
+            <section id="lexicon" class="content-section">
+                <h2 class="text-3xl font-bold text-gray-800">Regional Lexicon</h2>
+                <p class="mt-4 text-lg text-gray-600">A glossary of essential terms for understanding Bordeaux wine law, styles, and culture.</p>
+                <div class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">
+                    <div class="py-2">
+                        <h4 class="font-bold text-lg text-[#8C1C13]">AOP (Appellation d'Origine Protégée)</h4>
+                        <p class="text-gray-600">The highest level of French wine classification, guaranteeing the wine's geographic origin and adherence to strict production laws.</p>
+                    </div>
+                    <div class="py-2">
+                        <h4 class="font-bold text-lg text-[#8C1C13]">Château</h4>
+                        <p class="text-gray-600">Literally "castle," but in Bordeaux, it refers to a wine-producing estate, which may or may not have a grand house.</p>
+                    </div>
+                    <div class="py-2">
+                        <h4 class="font-bold text-lg text-[#8C1C13]">Côtes</h4>
+                        <p class="text-gray-600">"Hillsides" or "slopes." Appellations with this term are typically located on hillsides with favorable sun exposure and drainage.</p>
+                    </div>
+                    <div class="py-2">
+                        <h4 class="font-bold text-lg text-[#8C1C13]">Cru</h4>
+                        <p class="text-gray-600">"Growth." A term indicating a high-quality vineyard or estate, often used in formal classifications like those of the Médoc or Saint-Émilion.</p>
+                    </div>
+                    <div class="py-2">
+                        <h4 class="font-bold text-lg text-[#8C1C13]">Moelleux</h4>
+                        <p class="text-gray-600">A style of sweet wine, less sweet than "Liquoreux." Often used to describe wines from Loupiac or Sainte-Croix-du-Mont.</p>
+                    </div>
+                    <div class="py-2">
+                        <h4 class="font-bold text-lg text-[#8C1C13]">Négociant</h4>
+                        <p class="text-gray-600">A wine merchant who buys grapes, must, or finished wine from growers and sells it under their own label.</p>
+                    </div>
+                    <div class="py-2">
+                        <h4 class="font-bold text-lg text-[#8C1C13]">Terroir</h4>
+                        <p class="text-gray-600">A French term for the combination of environmental factors (soil, climate, topography) that give a wine its unique character.</p>
+                    </div>
+                     <div class="py-2">
+                        <h4 class="font-bold text-lg text-[#8C1C13]">Vigneron</h4>
+                        <p class="text-gray-600">A grape grower or winemaker, often implying a hands-on, artisanal approach.</p>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    
+    const aopData = {
+        "Entre-Deux-Mers AOP": {
+            region: 'edm',
+            title: "Entre-Deux-Mers AOP",
+            style: "Dry White Only",
+            grapes: "Sauvignon Blanc, Sémillon, Muscadelle, Sauvignon Gris. Min. 70% from these four.",
+            desc: "The flagship dry white appellation of the region. Wines must be dry with a maximum of 4 g/L residual sugar. Known for crisp, aromatic, citrus-driven wines perfect for early consumption."
+        },
+        "Cadillac AOP": {
+            region: 'edm',
+            title: "Cadillac AOP",
+            style: "Sweet White Only",
+            grapes: "Sémillon, Sauvignon Blanc, Muscadelle, Sauvignon Gris.",
+            desc: "A sweet wine appellation producing botrytized wines on the right bank of the Garonne. Wines are hand-harvested in successive passes (tries). Min. 255 g/L must weight and 51 g/L residual sugar."
+        },
+        "Loupiac AOP": {
+            region: 'edm',
+            title: "Loupiac AOP",
+            style: "Sweet White Only",
+            grapes: "Sémillon, Sauvignon Blanc, Muscadelle.",
+            desc: "Facing Sauternes across the Garonne, Loupiac produces sweet, botrytized wines. Min. 221 g/L must weight and 34 g/L residual sugar. Known for honey, apricot, and nutty notes."
+        },
+        "Sainte-Croix-du-Mont AOP": {
+            region: 'edm',
+            title: "Sainte-Croix-du-Mont AOP",
+            style: "Sweet White Only",
+            grapes: "Sémillon, Sauvignon Blanc, Muscadelle.",
+            desc: "Neighboring Loupiac, this AOP is known for its dramatic cliffs of fossilized oyster shells. Wines are similar in style to Loupiac, rich and complex with great aging potential."
+        },
+        "Graves de Vayres AOP": {
+            region: 'edm',
+            title: "Graves de Vayres AOP",
+            style: "Red & Dry White",
+            grapes: "Red: Merlot, Cabernet Sauvignon, Cabernet Franc. White: Sauvignon Blanc, Sémillon.",
+            desc: "An enclave on the left bank of the Dordogne with gravelly soils, unusual for the area. Produces both structured reds and aromatic whites."
+        },
+        "Côtes de Bordeaux-Saint-Macaire AOP": {
+            region: 'edm',
+            title: "Côtes de Bordeaux-Saint-Macaire AOP",
+            style: "Sweet White (Moelleux to Doux)",
+            grapes: "Sémillon, Sauvignon Blanc, Muscadelle.",
+            desc: "A small appellation for sweet white wines, ranging from medium-sweet (moelleux) to lusciously sweet. A rare and historic style."
+        },
+        "Côtes de Bordeaux AOP": {
+            region: 'cdb',
+            title: "Côtes de Bordeaux AOP",
+            style: "Red & Dry White",
+            grapes: "Red: Merlot, Cabernet Sauvignon, Cab Franc, Malbec. White: Sauvignon Blanc, Sémillon, Muscadelle.",
+            desc: "The umbrella AOP created in 2009. Reds are typically Merlot-dominant, supple, and fruit-forward. Whites are a smaller production. Wineries can append a geographic designation (e.g., Castillon)."
+        },
+        "Blaye - Côtes de Bordeaux AOP": {
+            region: 'cdb',
+            title: "Blaye - Côtes de Bordeaux AOP",
+            style: "Red Predominantly",
+            grapes: "Merlot, Cabernet Sauvignon, Malbec.",
+            desc: "The largest of the Côtes, located on the right bank of the Gironde estuary. Known for approachable, fruit-driven reds with soft tannins."
+        },
+         "Cadillac - Côtes de Bordeaux AOP": {
+            region: 'cdb',
+            title: "Cadillac - Côtes de Bordeaux AOP",
+            style: "Red Only",
+            grapes: "Merlot, Cabernet Sauvignon, Cab Franc, Malbec.",
+            desc: "This AOP is for red wines from the same geographical area as the sweet white Cadillac AOP. The wines are structured, with good aging potential."
+        },
+        "Castillon - Côtes de Bordeaux AOP": {
+            region: 'cdb',
+            title: "Castillon - Côtes de Bordeaux AOP",
+            style: "Red Only",
+            grapes: "Merlot, Cabernet Franc, Cabernet Sauvignon.",
+            desc: "Adjoining Saint-Émilion, Castillon shares similar clay-limestone soils. It's a source of high-quality, powerful, and age-worthy Merlot-based wines."
+        },
+        "Francs - Côtes de Bordeaux AOP": {
+            region: 'cdb',
+            title: "Francs - Côtes de Bordeaux AOP",
+            style: "Red & Dry/Sweet White",
+            grapes: "Red: Merlot, Cab Franc, Cab Sauv. White: Sémillon, Sauv Blanc, Muscadelle.",
+            desc: "The smallest and most easterly of the Côtes. Its limestone plateau produces some of the most structured and long-lived wines in the group."
+        },
+        "Côtes de Bourg AOP": {
+            region: 'cdb',
+            title: "Côtes de Bourg AOP",
+            style: "Red & Dry White",
+            grapes: "Red: Merlot, Malbec, Cab Sauv, Cab Franc. White: Sauvignon Blanc, Colombard, Sémillon.",
+            desc: "A historic region opposite the Médoc on the Gironde estuary. Often called 'the Switzerland of Gironde' for its rolling hills. Reds are robust, often with a significant portion of Malbec."
+        },
+    };
+    
+    const aopSelector = document.getElementById('aopSelector');
+    const aopDetails = document.getElementById('aopDetails');
+    const edmContainer = aopSelector.querySelector('[data-region="edm"]');
+    const cdbContainer = aopSelector.querySelector('[data-region="cdb"]');
+
+    Object.keys(aopData).forEach(key => {
+        const aop = aopData[key];
+        const button = document.createElement('button');
+        button.className = 'btn-filter px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-full hover:bg-gray-100';
+        button.textContent = key;
+        button.dataset.aop = key;
+
+        if (aop.region === 'edm') {
+            edmContainer.appendChild(button);
+        } else {
+            cdbContainer.appendChild(button);
+        }
+    });
+
+    aopSelector.addEventListener('click', (e) => {
+        if (e.target.tagName === 'BUTTON') {
+            const aopKey = e.target.dataset.aop;
+            const aop = aopData[aopKey];
+            
+            document.querySelectorAll('#aopSelector button').forEach(btn => btn.classList.remove('active'));
+            e.target.classList.add('active');
+
+            aopDetails.innerHTML = `
+                <h3 class="text-2xl font-bold text-[#8C1C13]">${aop.title}</h3>
+                <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <p class="font-semibold text-gray-500">Primary Style(s)</p>
+                        <p class="text-lg text-gray-800">${aop.style}</p>
+                    </div>
+                    <div>
+                        <p class="font-semibold text-gray-500">Permitted Grape Varieties</p>
+                        <p class="text-lg text-gray-800">${aop.grapes}</p>
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <p class="font-semibold text-gray-500">Description & Key Regulations</p>
+                    <p class="text-gray-700">${aop.desc}</p>
+                </div>
+            `;
+        }
+    });
+
+    const soilCtx = document.getElementById('soilChart')?.getContext('2d');
+    if (soilCtx) {
+        new Chart(soilCtx, {
+            type: 'bar',
+            data: {
+                labels: ['Castillon', 'Francs', 'Cadillac (Reds)', 'Blaye', 'Bourg'],
+                datasets: [{
+                    label: 'Clay',
+                    data: [45, 30, 40, 50, 35],
+                    backgroundColor: '#A0522D',
+                }, {
+                    label: 'Limestone',
+                    data: [40, 55, 30, 20, 30],
+                    backgroundColor: '#D2B48C',
+                }, {
+                    label: 'Gravel',
+                    data: [10, 5, 20, 15, 20],
+                    backgroundColor: '#708090',
+                }, {
+                    label: 'Sand/Silt',
+                    data: [5, 10, 10, 15, 15],
+                    backgroundColor: '#F5DEB3',
+                }]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: {
+                        stacked: true,
+                        ticks: {
+                            callback: function(value) { return value + "%" }
+                        },
+                        title: {
+                            display: true,
+                            text: 'Soil Composition (%)'
+                        }
+                    },
+                    y: {
+                        stacked: true
+                    }
+                },
+                plugins: {
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                let label = context.dataset.label || '';
+                                if (label) {
+                                    label += ': ';
+                                }
+                                if (context.parsed.x !== null) {
+                                    label += context.parsed.x + '%';
+                                }
+                                return label;
+                            }
+                        }
+                    },
+                    legend: {
+                        position: 'bottom',
+                    }
+                }
+            }
+        });
+    }
+
+    const vintageData = {
+        "Hot, Dry & Powerful": [
+            { year: 2022, rating: "Excellent", notes: "Very hot and dry. Powerful, concentrated wines with high tannins but surprising freshness." },
+            { year: 2020, rating: "Excellent", notes: "Warm year, early harvest. Ripe, opulent fruit with a balanced structure." },
+            { year: 2018, rating: "Excellent", notes: "A hot year producing rich, powerful, and concentrated wines. High alcohol levels." },
+            { year: 2009, rating: "Excellent", notes: "Warm and ripe, producing hedonistic, fruit-forward wines for early pleasure." },
+            { year: 2005, rating: "Excellent", notes: "A benchmark modern vintage. Hot and dry, yielding powerful, structured, and long-lived wines." }
+        ],
+        "Classic & Balanced": [
+            { year: 2019, rating: "Excellent", notes: "A warm year but with cool nights preserving acidity. Elegant, balanced, and very age-worthy." },
+            { year: 2016, rating: "Excellent", notes: "Considered an exceptional, classic vintage. Perfect balance of fruit, tannin, and acidity." },
+            { year: 2015, rating: "Excellent", notes: "Warm but not excessive. Ripe fruit, plush tannins. Generally outstanding." },
+            { year: 2010, rating: "Excellent", notes: "More structured and tannic than 2009. A powerful, classic, long-aging vintage." }
+        ],
+        "Challenging, Lighter & Cooler": [
+            { year: 2021, rating: "Fair", notes: "A difficult year with frost and mildew. Lighter-bodied, higher acid wines. Best producers did well." },
+            { year: 2017, rating: "Good", notes: "Severe spring frosts decimated production. Wines are generally lighter and for earlier drinking." },
+            { year: 2013, rating: "Poor", notes: "A very difficult, cool, and wet vintage. Thin wines, drink up." },
+            { year: 2012, rating: "Good", notes: "A decent vintage that is drinking well now. Softer and less concentrated." },
+            { year: 2011, rating: "Good", notes: "A less ripe year, producing more savory, classically styled wines." },
+            { year: 2008, rating: "Good", notes: "A late harvest saved the vintage. Good quality, classic wines." },
+            { year: 2007, rating: "Fair", notes: "A challenging, wet year. Lighter wines for early consumption." },
+            { year: 2006, rating: "Good", notes: "A mixed year with solid, classic wines that have aged reasonably well." }
+        ]
+    };
+    
+    const vintageSelector = document.getElementById('vintageSelector');
+    const vintageDetails = document.getElementById('vintageDetails');
+
+    Object.keys(vintageData).forEach(category => {
+        const button = document.createElement('button');
+        button.className = 'btn-filter px-4 py-2 font-medium text-gray-700 bg-white border border-gray-300 rounded-full hover:bg-gray-100';
+        button.textContent = category;
+        button.dataset.category = category;
+        vintageSelector.appendChild(button);
+    });
+
+    vintageSelector.addEventListener('click', e => {
+        if (e.target.tagName === 'BUTTON') {
+            const category = e.target.dataset.category;
+            
+            vintageSelector.querySelectorAll('button').forEach(btn => btn.classList.remove('active'));
+            e.target.classList.add('active');
+
+            vintageDetails.innerHTML = '';
+            const vintages = vintageData[category];
+            vintages.forEach(v => {
+                const div = document.createElement('div');
+                div.className = 'bg-white p-4 rounded-lg shadow';
+                let ratingColor = '';
+                if(v.rating === 'Excellent') ratingColor = 'text-green-600';
+                else if(v.rating === 'Good') ratingColor = 'text-blue-600';
+                else if(v.rating === 'Fair') ratingColor = 'text-orange-600';
+                else ratingColor = 'text-red-600';
+
+                div.innerHTML = `
+                    <div class="flex justify-between items-center">
+                        <h4 class="text-xl font-bold text-gray-800">${v.year}</h4>
+                        <span class="text-lg font-semibold ${ratingColor}">${v.rating}</span>
+                    </div>
+                    <p class="mt-2 text-gray-600">${v.notes}</p>
+                `;
+                vintageDetails.appendChild(div);
+            });
+        }
+    });
+
+    const navLinks = document.querySelectorAll('.nav-link');
+    const mobileNavLinks = document.querySelectorAll('.nav-link-mobile');
+    const contentSections = document.querySelectorAll('.content-section');
+
+    function updateActive(target) {
+        const targetId = target.getAttribute('href').substring(1);
+
+        navLinks.forEach(link => {
+            if (link.getAttribute('href') === `#${targetId}`) {
+                link.classList.add('active');
+            } else {
+                link.classList.remove('active');
+            }
+        });
+
+        mobileNavLinks.forEach(link => {
+            if (link.getAttribute('href') === `#${targetId}`) {
+                link.classList.add('active');
+            } else {
+                link.classList.remove('active');
+            }
+        });
+
+        contentSections.forEach(section => {
+            if (section.id === targetId) {
+                section.classList.add('active');
+                section.style.display = 'block';
+            } else {
+                section.classList.remove('active');
+                section.style.display = 'none';
+            }
+        });
+        window.scrollTo(0, 0);
+    }
+    
+    navLinks.forEach(link => {
+        link.addEventListener('click', e => {
+            e.preventDefault();
+            updateActive(e.currentTarget);
+        });
+    });
+
+    mobileNavLinks.forEach(link => {
+        link.addEventListener('click', e => {
+            e.preventDefault();
+            updateActive(e.currentTarget);
+        });
+    });
+
+    updateActive(document.querySelector('.nav-link.active'));
+});
+</script>
+</body>
+</html>
+
